@@ -1,0 +1,50 @@
+@import "tailwindcss";
+
+:root,
+html,
+body {
+  color-scheme: light only;
+}
+
+body {
+  font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  background-color: #faf6f2;
+  color: #2d231e;
+}
+
+/* Ensure all form inputs, carets, placeholders, and selects are always clearly visible */
+input,
+textarea,
+select {
+  color: #2d231e;
+  caret-color: #2d231e;
+  color-scheme: light only;
+}
+
+/* High-contrast dark-outlined I-beam mouse cursor for text inputs on dark OS cursor themes */
+input:not([type='checkbox']):not([type='radio']):not([type='button']):not([type='submit']):not([type='reset']):not([type='file']):not([type='range']):not([type='color']),
+textarea,
+[contenteditable='true'] {
+  cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20' viewBox='0 0 20 20'%3E%3Cpath d='M7 3h6M10 3v14M7 17h6' stroke='%23ffffff' stroke-width='3.5' stroke-linecap='round' fill='none'/%3E%3Cpath d='M7 3h6M10 3v14M7 17h6' stroke='%232d231e' stroke-width='1.8' stroke-linecap='round' fill='none'/%3E%3C/svg%3E") 10 10, text;
+}
+
+input::placeholder,
+textarea::placeholder {
+  color: #a49892;
+  opacity: 1;
+}
+
+input:-webkit-autofill,
+input:-webkit-autofill:hover,
+input:-webkit-autofill:focus {
+  -webkit-text-fill-color: #2d231e;
+  -webkit-box-shadow: 0 0 0px 1000px #faf6f2 inset;
+  caret-color: #2d231e;
+}
+
+button,
+a,
+select,
+[role='button'] {
+  cursor: pointer;
+}
