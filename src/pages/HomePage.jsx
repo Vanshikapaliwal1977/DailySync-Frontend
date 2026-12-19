@@ -25,9 +25,10 @@ import { ownMeta, statusKey, teamMeta } from '../lib/tasks';
 import { memberCounts } from '../lib/stats';
 
 const listAnim = { hidden: {}, show: { transition: { staggerChildren: 0.04 } } };
+const rowSpring = { type: 'spring', stiffness: 400, damping: 32 };
 const rowAnim = {
   hidden: { opacity: 0, y: 8 },
-  show: { opacity: 1, y: 0, transition: { type: 'spring', stiffness: 400, damping: 32 } },
+  show: { opacity: 1, y: 0, transition: rowSpring },
 };
 
 export function EmptyCard({ icon, title, body, action }) {
@@ -134,9 +135,15 @@ export default function HomePage() {
           ) : mine.length ? (
             <Card>
               <motion.div variants={listAnim} initial="hidden" animate="show">
-                <AnimatePresence initial={false}>
+                <AnimatePresence initial={false} mode="popLayout">
                   {mine.map((t, i) => (
-                    <motion.div key={t._id} variants={rowAnim} layout exit={{ opacity: 0, height: 0 }}>
+                    <motion.div
+                      key={t._id}
+                      variants={rowAnim}
+                      layout
+                      exit={{ opacity: 0, scale: 0.97, transition: { duration: 0.18 } }}
+                      transition={rowSpring}
+                    >
                       <UpdateRow
                         divider={i < mine.length - 1}
                         title={t.title}

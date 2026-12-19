@@ -327,7 +327,7 @@ export function SettingsRow({ tone = 'default', divider = true, icon, label, val
 export function StatusChip({ status = 'pending', editable, onClick }) {
   const content = (
     <>
-      <i className="chip-dot" />
+      <i className="chip-dot pulse-ring" />
       <motion.span key={status} initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }}>
         {STATUS_LABEL[status]}
       </motion.span>

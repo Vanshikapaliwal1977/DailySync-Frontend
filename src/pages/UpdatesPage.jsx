@@ -27,6 +27,7 @@ import { firstName, idOf, sameId } from '../lib/people';
 import { groupByDay, ownMeta, plural, STATUS_LABEL, statusKey, tagColorKey, teamMeta } from '../lib/tasks';
 
 const STATUS_FILTERS = ['all', 'pending', 'progress', 'done'];
+const rowSpring = { type: 'spring', stiffness: 520, damping: 42, mass: 0.7 };
 
 /** One day's group of updates. */
 function DayGroup({ group, children, count }) {
@@ -60,6 +61,7 @@ export default function UpdatesPage() {
   const [searching, setSearching] = useState(false);
   const [query, setQuery] = useState('');
   const searchRef = useRef(null);
+  const lastTag = useRef(null);
 
   const setParam = (key, value) =>
     setParams(
@@ -105,9 +107,15 @@ export default function UpdatesPage() {
     return c;
   }, [scoped]);
 
-  const visible = status === 'all' ? scoped : scoped.filter((t) => statusKey(t) === status);
+  const visible = useMemo(
+    () => (status === 'all' ? scoped : scoped.filter((t) => statusKey(t) === status)),
+    [scoped, status]
+  );
   const groups = useMemo(() => groupByDay(visible), [visible]);
   const activeTag = tag ? tags.find((t) => t.name === tag) : null;
+  // Keep the last tag on screen while the banner collapses.
+  if (activeTag) lastTag.current = activeTag;
+  const bannerTag = activeTag || lastTag.current;
 
   const switchView = (v) => {
     setStatus('all');
@@ -208,27 +216,23 @@ export default function UpdatesPage() {
                   ))}
                 </div>
               )}
-              <AnimatePresence>
-                {activeTag && (
-                  <motion.div
-                    className="tag-banner"
-                    data-color={tagColorKey(activeTag.color)}
-                    initial={{ opacity: 0, height: 0, marginTop: 0 }}
-                    animate={{ opacity: 1, height: 'auto', marginTop: 12 }}
-                    exit={{ opacity: 0, height: 0, marginTop: 0 }}
-                  >
-                    <span className="tag-banner-in">
-                      <i className="tag-banner-dot" />
-                      <span>
-                        <b>{plural(scoped.length, 'update')}</b> tagged {activeTag.name} · {counts.done} done
+              <div className="tag-banner-slot" data-open={activeTag ? 'yes' : 'no'} aria-hidden={!activeTag}>
+                <div>
+                  {bannerTag && (
+                    <div className="tag-banner" data-color={tagColorKey(bannerTag.color)}>
+                      <span className="tag-banner-in">
+                        <i className="tag-banner-dot" />
+                        <span>
+                          <b>{plural(scoped.length, 'update')}</b> tagged {bannerTag.name} · {counts.done} done
+                        </span>
+                        <button type="button" className="tap" tabIndex={activeTag ? 0 : -1} onClick={() => setParam('tag', '')}>
+                          Clear
+                        </button>
                       </span>
-                      <button type="button" className="tap" onClick={() => setParam('tag', '')}>
-                        Clear
-                      </button>
-                    </span>
-                  </motion.div>
-                )}
-              </AnimatePresence>
+                    </div>
+                  )}
+                </div>
+              </div>
             </motion.div>
           ) : (
             <motion.div key="team-filters" initial={{ opacity: 0, x: 12 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: 12 }}>
@@ -291,7 +295,7 @@ export default function UpdatesPage() {
             <AnimatePresence initial={false} mode="popLayout">
               {groups.map((g) => (
                 <DayGroup key={g.key} group={g} count={plural(g.items.length, 'update')}>
-                  <AnimatePresence initial={false}>
+                  <AnimatePresence initial={false} mode="popLayout">
                     {g.items.map((t, i) => {
                       const divider = i < g.items.length - 1;
                       const tagEl = t.tag?.name ? <TagPill color={tagColorKey(t.tag.color)} label={t.tag.name} /> : null;
@@ -299,10 +303,10 @@ export default function UpdatesPage() {
                         <motion.div
                           key={t._id}
                           layout
-                          initial={{ opacity: 0, height: 0 }}
-                          animate={{ opacity: 1, height: 'auto' }}
-                          exit={{ opacity: 0, height: 0, transition: { duration: 0.2 } }}
-                          style={{ overflow: 'hidden' }}
+                          initial={{ opacity: 0, y: -6 }}
+                          animate={{ opacity: 1, y: 0 }}
+                          exit={{ opacity: 0, scale: 0.97, transition: { duration: 0.18 } }}
+                          transition={rowSpring}
                         >
                           {view === 'mine' ? (
                             <SwipeRow

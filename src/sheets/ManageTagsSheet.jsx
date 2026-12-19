@@ -40,12 +40,13 @@ export default function ManageTagsSheet({ open, onClose }) {
         />
         {tags.length ? (
           <Card>
-            <AnimatePresence initial={false}>
+            <AnimatePresence initial={false} mode="popLayout">
               {tags.map((t, i) => (
                 <motion.div
                   key={t.name}
                   layout
-                  exit={{ opacity: 0, height: 0 }}
+                  exit={{ opacity: 0, scale: 0.97, transition: { duration: 0.18 } }}
+                  transition={{ type: 'spring', stiffness: 520, damping: 42, mass: 0.7 }}
                   className={`to ${i < tags.length - 1 ? 'row-divider' : ''}`}
                   data-color={t.color}
                   style={{ height: 52 }}

@@ -224,15 +224,31 @@ input:-webkit-autofill:focus {
   }
 }
 
+/* The pulsing halo rides on a pseudo-element's transform/opacity rather than
+   box-shadow, so the compositor can run it without repainting the dot. The
+   scale is (dot + 2 * 6px spread) / dot, matching the old shadow exactly. */
+.pulse-ring::after {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: currentColor;
+  opacity: 0;
+  pointer-events: none;
+  transform: translateZ(0);
+}
+
 @keyframes pulse-dot {
   0% {
-    box-shadow: 0 0 0 0 currentColor;
+    opacity: 1;
+    transform: scale(1) translateZ(0);
   }
   70% {
-    box-shadow: 0 0 0 6px transparent;
+    opacity: 0;
+    transform: scale(var(--pulse-scale, 2.7)) translateZ(0);
   }
   100% {
-    box-shadow: 0 0 0 0 transparent;
+    opacity: 0;
+    transform: scale(1) translateZ(0);
   }
 }
 

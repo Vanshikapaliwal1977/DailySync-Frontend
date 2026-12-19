@@ -16,19 +16,34 @@ const bus = new EventTarget();
 export default function SwipeRow({ id, children, onEdit, onDelete, disabled, divider }) {
   const x = useMotionValue(0);
   const [open, setOpen] = useState(false);
+  const [live, setLive] = useState(false);
   const dragged = useRef(false);
   const deleteScale = useTransform(x, [OPEN_X - 80, OPEN_X, 0], [1.08, 1, 0.6]);
   const editScale = useTransform(x, [OPEN_X, -ACTION_W, 0], [1, 0.85, 0.6]);
 
   const snap = (to) => {
-    animate(x, to, { type: 'spring', stiffness: 520, damping: 42 });
+    setLive(true);
+    animate(x, to, {
+      type: 'spring',
+      stiffness: 520,
+      damping: 42,
+      onComplete: () => setLive(to !== 0),
+    });
     setOpen(to !== 0);
     if (to !== 0) bus.dispatchEvent(new CustomEvent('open', { detail: id }));
   };
 
   useEffect(() => {
     const onOther = (e) => {
-      if (e.detail !== id) animate(x, 0, { type: 'spring', stiffness: 520, damping: 42 });
+      // Rows that are already closed have nothing to animate.
+      if (e.detail === id || x.get() === 0) return;
+      setOpen(false);
+      animate(x, 0, {
+        type: 'spring',
+        stiffness: 520,
+        damping: 42,
+        onComplete: () => setLive(false),
+      });
     };
     bus.addEventListener('open', onOther);
     return () => bus.removeEventListener('open', onOther);
@@ -83,6 +98,7 @@ export default function SwipeRow({ id, children, onEdit, onDelete, disabled, div
       </div>
       <motion.div
         className="swipe-front"
+        data-live={live ? 'yes' : 'no'}
         style={{ x }}
         drag="x"
         dragDirectionLock
@@ -90,6 +106,7 @@ export default function SwipeRow({ id, children, onEdit, onDelete, disabled, div
         dragElastic={{ left: 0.5, right: 0.05 }}
         onDragStart={() => {
           dragged.current = true;
+          setLive(true);
         }}
         onDragEnd={(_, info) => {
           setTimeout(() => {

@@ -48,7 +48,7 @@ export default function NotificationsSheet({ open, onClose }) {
                 transition={{ delay: Math.min(i, 8) * 0.03 }}
                 style={{ position: 'relative' }}
               >
-                {fresh && <i className="fresh-dot" />}
+                {fresh && <i className="fresh-dot pulse-ring" />}
                 <UpdateRow
                   divider={i < items.length - 1}
                   title={t.title}

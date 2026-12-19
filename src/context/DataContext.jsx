@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import api from '../services/api';
 import { useAuth } from './AuthContext';
-import { sameId } from '../lib/people';
+import { idOf, sameId } from '../lib/people';
 import { TAG_COLORS, tagColorKey } from '../lib/tasks';
 
 const DataContext = createContext(null);
@@ -19,6 +19,16 @@ const readJSON = (key, fallback) => {
   }
 };
 const writeJSON = (key, value) => localStorage.setItem(key, JSON.stringify(value));
+
+/**
+ * The background poll usually comes back with exactly what we already have.
+ * Keeping the old array in that case spares the lists a full re-render — and
+ * a re-render landing mid-animation is what makes a sheet or row stutter.
+ */
+const taskSignature = (list) =>
+  list
+    .map((t) => `${t._id}:${t.updatedAt}:${t.status}:${idOf(t.createdBy)}:${t.createdBy?.name || ''}`)
+    .join('|');
 
 export const lastWorkspace = () => readJSON(LAST_WS_KEY, null);
 
@@ -86,7 +96,8 @@ export function DataProvider({ children }) {
       try {
         const { data } = await api.get(`/workspaces/${wsId}/tasks`);
         // Keep deletes that are still waiting on their undo window hidden.
-        setTasks(data.tasks.filter((t) => !pendingDeletes.current.has(t._id)));
+        const next = data.tasks.filter((t) => !pendingDeletes.current.has(t._id));
+        setTasks((prev) => (taskSignature(prev) === taskSignature(next) ? prev : next));
         setTasksFor(wsId);
       } finally {
         if (!silent) setLoadingTasks(false);

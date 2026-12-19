@@ -1,30 +1,24 @@
-import { createContext, lazy, Suspense, useCallback, useContext, useMemo, useState } from 'react';
+import { createContext, lazy, Suspense, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import { warmChunks } from '../lib/warm';
 
 const SheetContext = createContext(null);
 
-const QuickStatusSheet = lazy(() => import('../sheets/QuickStatusSheet'));
-const UpdateFormSheet = lazy(() => import('../sheets/UpdateFormSheet'));
-const SwitchWorkspaceSheet = lazy(() => import('../sheets/SwitchWorkspaceSheet'));
-const NewTagSheet = lazy(() => import('../sheets/NewTagSheet'));
-const NotificationsSheet = lazy(() => import('../sheets/NotificationsSheet'));
-const WorkspaceSettingsSheet = lazy(() => import('../sheets/WorkspaceSettingsSheet'));
-const AccountSheet = lazy(() => import('../sheets/AccountSheet'));
-const ManageTagsSheet = lazy(() => import('../sheets/ManageTagsSheet'));
-const ConfirmSheet = lazy(() => import('../sheets/ConfirmSheet'));
-const ReminderSheet = lazy(() => import('../sheets/ReminderSheet'));
-
-const REGISTRY = {
-  quickStatus: QuickStatusSheet,
-  updateForm: UpdateFormSheet,
-  switchWorkspace: SwitchWorkspaceSheet,
-  newTag: NewTagSheet,
-  notifications: NotificationsSheet,
-  workspaceSettings: WorkspaceSettingsSheet,
-  account: AccountSheet,
-  manageTags: ManageTagsSheet,
-  confirm: ConfirmSheet,
-  reminder: ReminderSheet,
+const CHUNKS = {
+  quickStatus: () => import('../sheets/QuickStatusSheet'),
+  updateForm: () => import('../sheets/UpdateFormSheet'),
+  switchWorkspace: () => import('../sheets/SwitchWorkspaceSheet'),
+  newTag: () => import('../sheets/NewTagSheet'),
+  notifications: () => import('../sheets/NotificationsSheet'),
+  workspaceSettings: () => import('../sheets/WorkspaceSettingsSheet'),
+  account: () => import('../sheets/AccountSheet'),
+  manageTags: () => import('../sheets/ManageTagsSheet'),
+  confirm: () => import('../sheets/ConfirmSheet'),
+  reminder: () => import('../sheets/ReminderSheet'),
 };
+
+const REGISTRY = Object.fromEntries(
+  Object.entries(CHUNKS).map(([kind, load]) => [kind, lazy(load)])
+);
 
 /**
  * Sheets are a stack so one can open over another (Add update → New tag).
@@ -32,6 +26,9 @@ const REGISTRY = {
  */
 export function SheetProvider({ children }) {
   const [stack, setStack] = useState([]);
+
+  // A sheet that still has to fetch its chunk pops in late; warm them on idle.
+  useEffect(() => warmChunks(Object.values(CHUNKS)), []);
 
   const open = useCallback((kind, props = {}) => {
     const id = `${kind}-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;

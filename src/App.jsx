@@ -9,6 +9,7 @@ import ProtectedRoute, { Boot, PublicOnly } from './components/ProtectedRoute';
 import OfflineBanner from './components/OfflineBanner';
 import AppShell from './components/AppShell';
 import { pendingInvite } from './lib/pending';
+import { warmChunks } from './lib/warm';
 import { normalizeInviteCode } from './lib/people';
 
 const WelcomePage = lazy(() => import('./pages/WelcomePage'));
@@ -16,12 +17,22 @@ const AuthPage = lazy(() => import('./pages/AuthPage'));
 const WorkspaceSetupPage = lazy(() => import('./pages/WorkspaceSetupPage'));
 const CreateWorkspacePage = lazy(() => import('./pages/CreateWorkspacePage'));
 const JoinPage = lazy(() => import('./pages/JoinPage'));
-const HomePage = lazy(() => import('./pages/HomePage'));
-const UpdatesPage = lazy(() => import('./pages/UpdatesPage'));
-const TeamPage = lazy(() => import('./pages/TeamPage'));
-const MemberPage = lazy(() => import('./pages/MemberPage'));
-const MePage = lazy(() => import('./pages/MePage'));
-const QuickAddPage = lazy(() => import('./pages/QuickAddPage'));
+// Prefetched once the app is idle (see warmChunks below): a tab switch that
+// still has to fetch its chunk suspends the tree and drops the slide.
+const tabChunks = [
+  () => import('./pages/HomePage'),
+  () => import('./pages/UpdatesPage'),
+  () => import('./pages/TeamPage'),
+  () => import('./pages/MemberPage'),
+  () => import('./pages/MePage'),
+  () => import('./pages/QuickAddPage'),
+];
+const HomePage = lazy(tabChunks[0]);
+const UpdatesPage = lazy(tabChunks[1]);
+const TeamPage = lazy(tabChunks[2]);
+const MemberPage = lazy(tabChunks[3]);
+const MePage = lazy(tabChunks[4]);
+const QuickAddPage = lazy(tabChunks[5]);
 
 /** /join/:code works logged out too: remember the code, then sign up. */
 function JoinRoute() {
@@ -52,6 +63,8 @@ function Screen({ children }) {
 
 function AppRoutes() {
   const location = useLocation();
+  const { user } = useAuth();
+  useEffect(() => (user ? warmChunks(tabChunks) : undefined), [user]);
   // Pages inside the tab shell share one key so the shell itself stays put.
   const inShell = ['/', '/updates', '/team', '/me'].some((p) =>
     p === '/' ? location.pathname === '/' : location.pathname.startsWith(p)

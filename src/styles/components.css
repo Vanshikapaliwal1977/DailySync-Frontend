@@ -111,6 +111,8 @@
 /* ---------- Card ---------- */
 .card {
   width: 100%;
+  /* Containing block for rows that AnimatePresence pops out of flow. */
+  position: relative;
   background: var(--color-surface);
   border-radius: var(--radius-lg);
   box-shadow: 0 6px 18px #3a2c2912;
@@ -802,13 +804,16 @@
   color: var(--color-done);
 }
 .chip-dot {
+  position: relative;
   width: 7px;
   height: 7px;
   border-radius: 50%;
   background: currentColor;
   flex: none;
 }
-.chip[data-status='progress'] .chip-dot {
+.chip[data-status='progress'] .chip-dot::after {
+  content: '';
+  --pulse-scale: 2.714;
   animation: pulse-dot 2s var(--ease-out) infinite;
 }
 .chip-more {
@@ -948,6 +953,7 @@
 /* ---------- TagMenu ---------- */
 .tm {
   width: 264px;
+  will-change: transform, opacity;
   background: var(--color-surface);
   border-radius: var(--radius-md);
   box-shadow: 0 18px 40px #3a2c2933, 0 0 0 1px var(--color-line);
@@ -1256,6 +1262,8 @@
   gap: 12px;
   padding: 12px 16px;
   width: 100%;
+  /* A status chip changing width must not relayout the rest of the list. */
+  contain: layout;
   background: var(--color-surface);
   font-family: var(--font-sans);
   text-align: left;
@@ -1516,6 +1524,7 @@
 }
 .toast {
   pointer-events: auto;
+  will-change: transform, opacity;
   display: flex;
   align-items: center;
   gap: 10px;
@@ -1559,6 +1568,7 @@
   inset: 0;
   background: var(--color-scrim);
   z-index: 100;
+  will-change: opacity;
 }
 .sheet {
   position: fixed;
@@ -1575,6 +1585,7 @@
   padding: 10px 24px calc(24px + var(--safe-bottom));
   overflow: hidden;
   touch-action: none;
+  will-change: transform;
 }
 .sheet-body {
   overflow-y: auto;
@@ -1616,6 +1627,7 @@
 .swipe {
   position: relative;
   overflow: hidden;
+  contain: layout;
   background: var(--color-surface);
 }
 .swipe-actions {
@@ -1651,6 +1663,12 @@
   position: relative;
   z-index: 1;
   touch-action: pan-y;
+}
+.swipe-front[data-live='yes'] {
+  will-change: transform;
+}
+.ptr-content[data-pulling='yes'] {
+  will-change: transform;
 }
 
 /* ---------- Pull to refresh ---------- */

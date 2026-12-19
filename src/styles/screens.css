@@ -276,9 +276,30 @@
   height: 18px;
   color: var(--color-ink-45);
 }
+/* Expand/collapse via grid-template-rows: the browser interpolates the row
+   natively, so there is no per-frame measuring or style writing from JS. */
+.tag-banner-slot {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows var(--dur) var(--ease-out);
+}
+.tag-banner-slot[data-open='yes'] {
+  grid-template-rows: 1fr;
+}
+.tag-banner-slot > div {
+  min-height: 0;
+  overflow: hidden;
+}
 .tag-banner {
   margin: 0 16px;
+  /* Collapses with the row; keeps the 12px gap out of the grid item's box. */
+  padding-top: 12px;
   overflow: hidden;
+  opacity: 0;
+  transition: opacity var(--dur) var(--ease-out);
+}
+.tag-banner-slot[data-open='yes'] .tag-banner {
+  opacity: 1;
 }
 .tag-banner-in {
   display: flex;
@@ -990,6 +1011,10 @@
   border-radius: 50%;
   background: var(--color-accent);
   z-index: 1;
+}
+.fresh-dot::after {
+  content: '';
+  --pulse-scale: 2.5;
   animation: pulse-dot 1.6s var(--ease-out) infinite;
 }
 .ws-hero {

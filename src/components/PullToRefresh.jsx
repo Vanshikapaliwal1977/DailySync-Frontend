@@ -12,15 +12,19 @@ const THRESHOLD = 72;
 export default function PullToRefresh({ onRefresh, children }) {
   const y = useMotionValue(0);
   const [busy, setBusy] = useState(false);
+  // The whole screen is translated during a pull, so promote it for the
+  // duration instead of leaving a page-sized layer around all the time.
+  const [pulling, setPulling] = useState(false);
   const start = useRef(null);
   const armed = useRef(false);
+  const busyRef = useRef(false);
   const rotate = useTransform(y, [0, THRESHOLD], [0, 270]);
   const opacity = useTransform(y, [0, 24, THRESHOLD], [0, 0.6, 1]);
   const contentY = useTransform(y, (v) => v * 0.5);
 
   useEffect(() => {
     const onStart = (e) => {
-      if (busy || window.scrollY > 0 || e.touches.length !== 1) return;
+      if (busyRef.current || window.scrollY > 0 || e.touches.length !== 1) return;
       start.current = e.touches[0].clientY;
       armed.current = false;
     };
@@ -28,9 +32,10 @@ export default function PullToRefresh({ onRefresh, children }) {
       if (start.current === null) return;
       const dy = e.touches[0].clientY - start.current;
       if (dy <= 0 || window.scrollY > 0) {
-        y.set(0);
+        if (y.get() !== 0) y.set(0);
         return;
       }
+      setPulling(true);
       const pulled = Math.min(120, dy * 0.55);
       y.set(pulled);
       if (pulled >= THRESHOLD && !armed.current) {
@@ -42,16 +47,28 @@ export default function PullToRefresh({ onRefresh, children }) {
       if (start.current === null) return;
       start.current = null;
       if (y.get() >= THRESHOLD && onRefresh) {
+        busyRef.current = true;
         setBusy(true);
         animate(y, THRESHOLD * 0.8, { type: 'spring', stiffness: 400, damping: 30 });
         try {
           await onRefresh();
         } finally {
+          busyRef.current = false;
           setBusy(false);
-          animate(y, 0, { type: 'spring', stiffness: 400, damping: 34 });
+          animate(y, 0, {
+            type: 'spring',
+            stiffness: 400,
+            damping: 34,
+            onComplete: () => setPulling(false),
+          });
         }
       } else {
-        animate(y, 0, { type: 'spring', stiffness: 400, damping: 34 });
+        animate(y, 0, {
+          type: 'spring',
+          stiffness: 400,
+          damping: 34,
+          onComplete: () => setPulling(false),
+        });
       }
     };
     window.addEventListener('touchstart', onStart, { passive: true });
@@ -64,7 +81,7 @@ export default function PullToRefresh({ onRefresh, children }) {
       window.removeEventListener('touchend', onEnd);
       window.removeEventListener('touchcancel', onEnd);
     };
-  }, [busy, onRefresh, y]);
+  }, [onRefresh, y]);
 
   return (
     <div style={{ position: 'relative' }}>
@@ -75,7 +92,9 @@ export default function PullToRefresh({ onRefresh, children }) {
           </span>
         </motion.span>
       </motion.div>
-      <motion.div style={{ y: contentY }}>{children}</motion.div>
+      <motion.div className="ptr-content" data-pulling={pulling ? 'yes' : 'no'} style={{ y: contentY }}>
+        {children}
+      </motion.div>
     </div>
   );
 }

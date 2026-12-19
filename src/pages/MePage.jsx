@@ -82,15 +82,19 @@ export default function MePage() {
           <div className="me-card">
             <div className="early">
               <span className="bars" aria-hidden="true">
-                {bars.map((b, i) => (
-                  <motion.i
-                    key={b.key}
-                    data-early={b.early ? 'yes' : 'no'}
-                    initial={{ height: 3 }}
-                    animate={{ height: Math.max(3, Math.round((b.n / maxBar) * 22)) }}
-                    transition={{ delay: 0.1 + i * 0.05, type: 'spring', stiffness: 260, damping: 18 }}
-                  />
-                ))}
+                {bars.map((b, i) => {
+                  const h = Math.max(3, Math.round((b.n / maxBar) * 22));
+                  return (
+                    <motion.i
+                      key={b.key}
+                      data-early={b.early ? 'yes' : 'no'}
+                      style={{ height: h, transformOrigin: 'bottom' }}
+                      initial={{ scaleY: 3 / h }}
+                      animate={{ scaleY: 1 }}
+                      transition={{ delay: 0.1 + i * 0.05, type: 'spring', stiffness: 260, damping: 18 }}
+                    />
+                  );
+                })}
               </span>
               <span className="early-tx">
                 <b>{early.total && early.early / early.total >= 0.5 ? 'Early bird' : 'Your rhythm'}</b>
