@@ -1,34 +1,49 @@
 import { useEffect, useState } from 'react';
-import { WifiOff } from 'lucide-react';
+import { AnimatePresence, motion } from 'motion/react';
+import { Icon } from './ui';
 
+/** A soft pill that drops in from the top while the device is offline. */
 export default function OfflineBanner() {
-  const [isOffline, setIsOffline] = useState(
-    typeof navigator !== 'undefined' ? !navigator.onLine : false
-  );
+  const [offline, setOffline] = useState(typeof navigator !== 'undefined' ? !navigator.onLine : false);
+  const [back, setBack] = useState(false);
 
   useEffect(() => {
-    const handleOnline = () => setIsOffline(false);
-    const handleOffline = () => setIsOffline(true);
-
-    window.addEventListener('online', handleOnline);
-    window.addEventListener('offline', handleOffline);
-
+    let t;
+    const on = () => {
+      setOffline(false);
+      setBack(true);
+      t = setTimeout(() => setBack(false), 2200);
+    };
+    const off = () => {
+      clearTimeout(t);
+      setBack(false);
+      setOffline(true);
+    };
+    window.addEventListener('online', on);
+    window.addEventListener('offline', off);
     return () => {
-      window.removeEventListener('online', handleOnline);
-      window.removeEventListener('offline', handleOffline);
+      clearTimeout(t);
+      window.removeEventListener('online', on);
+      window.removeEventListener('offline', off);
     };
   }, []);
 
-  if (!isOffline) return null;
-
   return (
-    <div
-      role="status"
-      className="sticky top-0 z-50 flex items-center justify-center gap-2 border-b border-[#F2C6C6] bg-[#FBEAEA] px-4 py-2 text-xs font-semibold text-[#B53D3D]"
-    >
-      <WifiOff className="h-3.5 w-3.5 shrink-0" />
-      <span>You&apos;re offline. Reconnect to load or save tasks.</span>
-    </div>
+    <AnimatePresence>
+      {(offline || back) && (
+        <motion.div
+          role="status"
+          className="offline"
+          data-back={back ? 'yes' : 'no'}
+          initial={{ y: -60, opacity: 0, x: '-50%' }}
+          animate={{ y: 0, opacity: 1, x: '-50%' }}
+          exit={{ y: -60, opacity: 0, x: '-50%' }}
+          transition={{ type: 'spring', stiffness: 400, damping: 30 }}
+        >
+          <Icon name={back ? 'check-circle-rounded' : 'wifi-off-rounded'} />
+          <span>{back ? 'Back online' : "You're offline — changes will fail until you reconnect"}</span>
+        </motion.div>
+      )}
+    </AnimatePresence>
   );
 }
-

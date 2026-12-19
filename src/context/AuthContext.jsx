@@ -1,17 +1,15 @@
-import { createContext, useContext, useEffect, useState, useCallback } from 'react';
-import api from '../services/api';
+import { createContext, useCallback, useContext, useEffect, useState } from 'react';
+import api, { tokenStore } from '../services/api';
 
 const AuthContext = createContext(null);
 
-const TOKEN_KEY = 'dailysync_token';
-
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
-  const [token, setToken] = useState(() => localStorage.getItem(TOKEN_KEY));
-  const [loading, setLoading] = useState(Boolean(localStorage.getItem(TOKEN_KEY)));
+  const [token, setToken] = useState(() => tokenStore.get());
+  const [loading, setLoading] = useState(Boolean(tokenStore.get()));
 
   const verifySession = useCallback(async () => {
-    const savedToken = localStorage.getItem(TOKEN_KEY);
+    const savedToken = tokenStore.get();
     if (!savedToken) {
       setUser(null);
       setToken(null);
@@ -24,7 +22,7 @@ export function AuthProvider({ children }) {
       setUser(data.user);
       setToken(savedToken);
     } catch {
-      localStorage.removeItem(TOKEN_KEY);
+      tokenStore.clear();
       setUser(null);
       setToken(null);
     } finally {
@@ -36,9 +34,9 @@ export function AuthProvider({ children }) {
     verifySession();
   }, [verifySession]);
 
-  const login = async (email, password) => {
+  const login = async (email, password, remember = true) => {
     const { data } = await api.post('/auth/login', { email, password });
-    localStorage.setItem(TOKEN_KEY, data.token);
+    tokenStore.set(data.token, remember);
     setToken(data.token);
     setUser(data.user);
     return data.user;
@@ -46,7 +44,7 @@ export function AuthProvider({ children }) {
 
   const register = async (name, email, password) => {
     const { data } = await api.post('/auth/register', { name, email, password });
-    localStorage.setItem(TOKEN_KEY, data.token);
+    tokenStore.set(data.token, true);
     setToken(data.token);
     setUser(data.user);
     return data.user;
@@ -58,7 +56,7 @@ export function AuthProvider({ children }) {
     } catch {
       // Proceed with client-side token cleanup even if request fails
     } finally {
-      localStorage.removeItem(TOKEN_KEY);
+      tokenStore.clear();
       setToken(null);
       setUser(null);
     }
@@ -78,4 +76,3 @@ export function useAuth() {
   }
   return ctx;
 }
-

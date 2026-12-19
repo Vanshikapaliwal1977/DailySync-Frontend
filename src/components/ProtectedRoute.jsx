@@ -1,24 +1,29 @@
-import { Navigate } from 'react-router-dom';
-import { Loader2 } from 'lucide-react';
+import { Navigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
+import { Spinner } from './ui';
+import { afterAuthPath } from '../lib/pending';
 
+export function Boot() {
+  return (
+    <div className="boot">
+      <Spinner size={28} />
+    </div>
+  );
+}
+
+/** Signed-in only. Unknown visitors land on the welcome screen. */
 export default function ProtectedRoute({ children }) {
   const { user, loading } = useAuth();
+  const location = useLocation();
+  if (loading) return <Boot />;
+  if (!user) return <Navigate to="/welcome" replace state={{ from: location.pathname }} />;
+  return children;
+}
 
-  if (loading) {
-    return (
-      <div className="flex min-h-screen items-center justify-center bg-[#FAF6F2]">
-        <div className="flex items-center gap-2 text-sm text-[#7A6E68]">
-          <Loader2 className="h-4 w-4 animate-spin text-[#C86A4A]" />
-          <span>Checking session...</span>
-        </div>
-      </div>
-    );
-  }
-
-  if (!user) {
-    return <Navigate to="/login" replace />;
-  }
-
+/** Signed-out only (welcome, sign up, log in). */
+export function PublicOnly({ children }) {
+  const { user, loading } = useAuth();
+  if (loading) return <Boot />;
+  if (user) return <Navigate to={afterAuthPath()} replace />;
   return children;
 }
