@@ -22,6 +22,25 @@ import UserTaskSection, { getInitials } from '../components/UserTaskSection';
 import BrandLogo from '../components/BrandLogo';
 
 const ACTIVE_WORKSPACE_KEY = 'dailysync_active_workspace';
+const WORKSPACES_CACHE_PREFIX = 'dailysync_workspaces_';
+const TASKS_CACHE_PREFIX = 'dailysync_tasks_';
+
+const readJsonCache = (key, fallback) => {
+  try {
+    const raw = localStorage.getItem(key);
+    return raw ? JSON.parse(raw) : fallback;
+  } catch {
+    return fallback;
+  }
+};
+
+const writeJsonCache = (key, value) => {
+  try {
+    localStorage.setItem(key, JSON.stringify(value));
+  } catch {
+    // Ignore quota errors
+  }
+};
 
 const getGreeting = () => {
   const hour = new Date().getHours();
@@ -33,14 +52,29 @@ const getGreeting = () => {
 export default function DashboardPage() {
   const { user, logout } = useAuth();
 
-  const [workspaces, setWorkspaces] = useState([]);
   const [activeWorkspaceId, setActiveWorkspaceId] = useState(
     () => localStorage.getItem(ACTIVE_WORKSPACE_KEY) || ''
   );
-  const [loadingWorkspaces, setLoadingWorkspaces] = useState(true);
+  const [workspaces, setWorkspaces] = useState(() =>
+    user?._id ? readJsonCache(`${WORKSPACES_CACHE_PREFIX}${user._id}`, []) : []
+  );
+  const [loadingWorkspaces, setLoadingWorkspaces] = useState(() => {
+    const cached = user?._id
+      ? readJsonCache(`${WORKSPACES_CACHE_PREFIX}${user._id}`, [])
+      : [];
+    return cached.length === 0;
+  });
 
-  const [tasks, setTasks] = useState([]);
-  const [loadingTasks, setLoadingTasks] = useState(false);
+  const [tasks, setTasks] = useState(() => {
+    const savedId = localStorage.getItem(ACTIVE_WORKSPACE_KEY);
+    return savedId ? readJsonCache(`${TASKS_CACHE_PREFIX}${savedId}`, []) : [];
+  });
+  const [loadingTasks, setLoadingTasks] = useState(() => {
+    const savedId = localStorage.getItem(ACTIVE_WORKSPACE_KEY);
+    const cached = savedId ? readJsonCache(`${TASKS_CACHE_PREFIX}${savedId}`, []) : [];
+    return Boolean(savedId) && cached.length === 0;
+  });
+  const [syncing, setSyncing] = useState(false);
 
   const [activeTab, setActiveTab] = useState('home'); // 'home' | 'tasks' | 'team' | 'me'
   const [tasksScope, setTasksScope] = useState('mine'); // 'mine' | 'team'
@@ -62,11 +96,13 @@ export default function DashboardPage() {
   );
 
   const loadWorkspaces = useCallback(async () => {
-    setLoadingWorkspaces(true);
+    if (!user?._id) return;
+    setSyncing(true);
     try {
       const { data } = await api.get('/workspaces');
       const list = data.workspaces || [];
       setWorkspaces(list);
+      writeJsonCache(`${WORKSPACES_CACHE_PREFIX}${user._id}`, list);
 
       if (list.length > 0) {
         const saved = localStorage.getItem(ACTIVE_WORKSPACE_KEY);
@@ -82,8 +118,9 @@ export default function DashboardPage() {
       setError(err.response?.data?.message || 'Failed to load workspaces.');
     } finally {
       setLoadingWorkspaces(false);
+      setSyncing(false);
     }
-  }, []);
+  }, [user?._id]);
 
   useEffect(() => {
     loadWorkspaces();
@@ -92,18 +129,29 @@ export default function DashboardPage() {
   const loadTasks = useCallback(async () => {
     if (!activeWorkspaceId) {
       setTasks([]);
+      setLoadingTasks(false);
       return;
     }
 
-    setLoadingTasks(true);
+    const cachedTasks = readJsonCache(`${TASKS_CACHE_PREFIX}${activeWorkspaceId}`, []);
+    if (cachedTasks.length > 0) {
+      setTasks(cachedTasks);
+      setLoadingTasks(false);
+    } else {
+      setLoadingTasks(true);
+    }
+    setSyncing(true);
     setError('');
     try {
       const { data } = await api.get(`/workspaces/${activeWorkspaceId}/tasks`);
-      setTasks(data.tasks || []);
+      const freshTasks = data.tasks || [];
+      setTasks(freshTasks);
+      writeJsonCache(`${TASKS_CACHE_PREFIX}${activeWorkspaceId}`, freshTasks);
     } catch (err) {
       setError(err.response?.data?.message || 'Failed to load tasks.');
     } finally {
       setLoadingTasks(false);
+      setSyncing(false);
     }
   }, [activeWorkspaceId]);
 
@@ -120,7 +168,11 @@ export default function DashboardPage() {
   const handleCreateWorkspace = async (payload) => {
     const { data } = await api.post('/workspaces', payload);
     const ws = data.workspace;
-    setWorkspaces((prev) => [...prev, ws]);
+    setWorkspaces((prev) => {
+      const next = [...prev, ws];
+      if (user?._id) writeJsonCache(`${WORKSPACES_CACHE_PREFIX}${user._id}`, next);
+      return next;
+    });
     handleSelectWorkspace(ws._id);
   };
 
@@ -129,7 +181,11 @@ export default function DashboardPage() {
     const ws = data.workspace;
     setWorkspaces((prev) => {
       const exists = prev.some((item) => item._id === ws._id);
-      return exists ? prev.map((item) => (item._id === ws._id ? ws : item)) : [...prev, ws];
+      const next = exists
+        ? prev.map((item) => (item._id === ws._id ? ws : item))
+        : [...prev, ws];
+      if (user?._id) writeJsonCache(`${WORKSPACES_CACHE_PREFIX}${user._id}`, next);
+      return next;
     });
     handleSelectWorkspace(ws._id);
   };
@@ -140,6 +196,8 @@ export default function DashboardPage() {
       await api.post(`/workspaces/${activeWorkspace._id}/leave`);
       const remaining = workspaces.filter((ws) => ws._id !== activeWorkspace._id);
       setWorkspaces(remaining);
+      if (user?._id) writeJsonCache(`${WORKSPACES_CACHE_PREFIX}${user._id}`, remaining);
+      localStorage.removeItem(`${TASKS_CACHE_PREFIX}${activeWorkspace._id}`);
       if (remaining.length > 0) {
         handleSelectWorkspace(remaining[0]._id);
       } else {
@@ -177,17 +235,29 @@ export default function DashboardPage() {
   const handleSaveTaskModal = async (payload) => {
     if (editingTask) {
       const { data } = await api.patch(`/tasks/${editingTask._id}`, payload);
-      setTasks((prev) => prev.map((t) => (t._id === editingTask._id ? data.task : t)));
+      setTasks((prev) => {
+        const next = prev.map((t) => (t._id === editingTask._id ? data.task : t));
+        if (activeWorkspaceId) writeJsonCache(`${TASKS_CACHE_PREFIX}${activeWorkspaceId}`, next);
+        return next;
+      });
     } else {
       const { data } = await api.post(`/workspaces/${activeWorkspaceId}/tasks`, payload);
-      setTasks((prev) => [data.task, ...prev]);
+      setTasks((prev) => {
+        const next = [data.task, ...prev];
+        if (activeWorkspaceId) writeJsonCache(`${TASKS_CACHE_PREFIX}${activeWorkspaceId}`, next);
+        return next;
+      });
     }
   };
 
   const handleQuickStatusChange = async (taskId, nextStatus) => {
     try {
       const { data } = await api.patch(`/tasks/${taskId}`, { status: nextStatus });
-      setTasks((prev) => prev.map((t) => (t._id === taskId ? data.task : t)));
+      setTasks((prev) => {
+        const next = prev.map((t) => (t._id === taskId ? data.task : t));
+        if (activeWorkspaceId) writeJsonCache(`${TASKS_CACHE_PREFIX}${activeWorkspaceId}`, next);
+        return next;
+      });
     } catch (err) {
       setError(err.response?.data?.message || 'Could not update task status.');
     }
@@ -196,7 +266,11 @@ export default function DashboardPage() {
   const handleDeleteTask = async (taskId) => {
     try {
       await api.delete(`/tasks/${taskId}`);
-      setTasks((prev) => prev.filter((t) => t._id !== taskId));
+      setTasks((prev) => {
+        const next = prev.filter((t) => t._id !== taskId);
+        if (activeWorkspaceId) writeJsonCache(`${TASKS_CACHE_PREFIX}${activeWorkspaceId}`, next);
+        return next;
+      });
     } catch (err) {
       setError(err.response?.data?.message || 'Could not delete task.');
     }
@@ -297,7 +371,11 @@ export default function DashboardPage() {
               <span className="max-w-[150px] truncate text-sm font-semibold text-[#2D231E] sm:max-w-[220px]">
                 {activeWorkspace.name}
               </span>
-              <ChevronDown className="h-4 w-4 text-[#7A6E68]" />
+              {syncing ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin text-[#C86A4A]" aria-label="Syncing" />
+              ) : (
+                <ChevronDown className="h-4 w-4 text-[#7A6E68]" />
+              )}
             </button>
           ) : (
             <BrandLogo size="sm" />

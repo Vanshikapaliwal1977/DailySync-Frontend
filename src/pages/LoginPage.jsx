@@ -34,9 +34,16 @@ export default function LoginPage() {
       await login(email.trim(), password);
       navigate(redirectTo, { replace: true });
     } catch (err) {
-      const message = !err.response
-        ? 'Cannot reach the backend server. Make sure it is running on port 5000.'
-        : err.response?.data?.message || 'Unable to sign in. Please check your credentials.';
+      let message = err.response?.data?.message;
+      if (!message) {
+        if (!err.response) {
+          message = 'Cannot reach the backend server. Check that your backend is running and VITE_API_URL is configured.';
+        } else if (err.response.status === 404) {
+          message = 'Backend API not found (404). Make sure VITE_API_URL is set to your backend URL (ending in /api) on Vercel.';
+        } else {
+          message = 'Unable to sign in. Please check your credentials.';
+        }
+      }
       setError(message);
     } finally {
       setSubmitting(false);
