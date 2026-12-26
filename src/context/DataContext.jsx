@@ -9,6 +9,8 @@ const DataContext = createContext(null);
 const ACTIVE_KEY = 'dailysync_active_workspace';
 const LAST_WS_KEY = 'dailysync_last_workspace';
 const SEEN_KEY = 'dailysync_seen';
+const WS_CACHE_PREFIX = 'dailysync_workspaces_';
+const TASKS_CACHE_PREFIX = 'dailysync_tasks_';
 const POLL_MS = 30000;
 
 const readJSON = (key, fallback) => {
@@ -18,7 +20,13 @@ const readJSON = (key, fallback) => {
     return fallback;
   }
 };
-const writeJSON = (key, value) => localStorage.setItem(key, JSON.stringify(value));
+const writeJSON = (key, value) => {
+  try {
+    localStorage.setItem(key, JSON.stringify(value));
+  } catch {
+    // Ignore storage quota errors
+  }
+};
 
 /**
  * The background poll usually comes back with exactly what we already have.
@@ -36,12 +44,16 @@ export function DataProvider({ children }) {
   const { user } = useAuth();
   const userId = user?._id;
 
-  const [workspaces, setWorkspaces] = useState([]);
-  const [loadingWorkspaces, setLoadingWorkspaces] = useState(true);
+  const initialWs = userId ? readJSON(`${WS_CACHE_PREFIX}${userId}`, []) : [];
+  const initialActiveId = localStorage.getItem(ACTIVE_KEY) || initialWs[0]?._id || '';
+  const initialTasks = initialActiveId ? readJSON(`${TASKS_CACHE_PREFIX}${initialActiveId}`, []) : [];
+
+  const [workspaces, setWorkspaces] = useState(initialWs);
+  const [loadingWorkspaces, setLoadingWorkspaces] = useState(() => Boolean(userId) && initialWs.length === 0);
   const [activeId, setActiveIdState] = useState(() => localStorage.getItem(ACTIVE_KEY) || '');
-  const [tasks, setTasks] = useState([]);
+  const [tasks, setTasks] = useState(initialTasks);
   const [loadingTasks, setLoadingTasks] = useState(false);
-  const [tasksFor, setTasksFor] = useState('');
+  const [tasksFor, setTasksFor] = useState(() => (initialTasks.length ? initialActiveId : ''));
   const [seen, setSeen] = useState(() => readJSON(SEEN_KEY, {}));
   const [localTags, setLocalTags] = useState([]);
   const pendingDeletes = useRef(new Map());
@@ -62,16 +74,39 @@ export function DataProvider({ children }) {
     if (id) localStorage.setItem(ACTIVE_KEY, id);
   }, []);
 
-  // Remember the last workspace for the "Last signed in to" card on Log in.
+  // Remember the last workspace for the "Last signed in to" card on Log in and parallel task prefetch.
   useEffect(() => {
-    if (active) writeJSON(LAST_WS_KEY, { name: active.name, color: active.color, email: user?.email });
+    if (active) {
+      writeJSON(LAST_WS_KEY, {
+        id: active._id,
+        name: active.name,
+        color: active.color,
+        email: user?.email,
+      });
+    }
   }, [active, user?.email]);
+
+  useEffect(() => {
+    if (userId && !loadingWorkspaces) {
+      writeJSON(`${WS_CACHE_PREFIX}${userId}`, workspaces);
+    }
+  }, [userId, workspaces, loadingWorkspaces]);
+
+  useEffect(() => {
+    if (tasksFor) {
+      writeJSON(
+        `${TASKS_CACHE_PREFIX}${tasksFor}`,
+        tasks.filter((t) => !t.optimistic)
+      );
+    }
+  }, [tasksFor, tasks]);
 
   const loadWorkspaces = useCallback(async () => {
     if (!userId) return [];
     try {
       const { data } = await api.get('/workspaces');
       setWorkspaces(data.workspaces);
+      writeJSON(`${WS_CACHE_PREFIX}${userId}`, data.workspaces);
       return data.workspaces;
     } finally {
       setLoadingWorkspaces(false);
@@ -82,11 +117,37 @@ export function DataProvider({ children }) {
     if (!userId) {
       setWorkspaces([]);
       setTasks([]);
+      setTasksFor('');
       setLoadingWorkspaces(true);
       return;
     }
+    const cachedWs = readJSON(`${WS_CACHE_PREFIX}${userId}`, []);
+    if (cachedWs.length > 0) {
+      setWorkspaces(cachedWs);
+      setLoadingWorkspaces(false);
+      const savedActive = localStorage.getItem(ACTIVE_KEY) || cachedWs[0]._id;
+      const cachedTasks = readJSON(`${TASKS_CACHE_PREFIX}${savedActive}`, []);
+      if (cachedTasks.length > 0) {
+        setTasks(cachedTasks);
+        setTasksFor(savedActive);
+      }
+    } else {
+      setLoadingWorkspaces(true);
+      const last = lastWorkspace();
+      if (last?.id && last?.email === user?.email) {
+        api
+          .get(`/workspaces/${last.id}/tasks`)
+          .then(({ data }) => {
+            const next = data.tasks.filter((t) => !pendingDeletes.current.has(t._id));
+            setTasks(next);
+            setTasksFor(last.id);
+            writeJSON(`${TASKS_CACHE_PREFIX}${last.id}`, next);
+          })
+          .catch(() => {});
+      }
+    }
     loadWorkspaces().catch(() => {});
-  }, [userId, loadWorkspaces]);
+  }, [userId, user?.email, loadWorkspaces]);
 
   const loadTasks = useCallback(
     async ({ silent = false } = {}) => {
@@ -99,6 +160,7 @@ export function DataProvider({ children }) {
         const next = data.tasks.filter((t) => !pendingDeletes.current.has(t._id));
         setTasks((prev) => (taskSignature(prev) === taskSignature(next) ? prev : next));
         setTasksFor(wsId);
+        writeJSON(`${TASKS_CACHE_PREFIX}${wsId}`, next);
       } finally {
         if (!silent) setLoadingTasks(false);
       }
@@ -108,8 +170,16 @@ export function DataProvider({ children }) {
 
   useEffect(() => {
     if (!active) return undefined;
-    if (tasksFor !== active._id) setTasks([]);
-    loadTasks().catch(() => {});
+    const cachedTasks = readJSON(`${TASKS_CACHE_PREFIX}${active._id}`, []);
+    if (tasksFor !== active._id) {
+      if (cachedTasks.length > 0) {
+        setTasks(cachedTasks);
+        setTasksFor(active._id);
+      } else {
+        setTasks([]);
+      }
+    }
+    loadTasks({ silent: cachedTasks.length > 0 }).catch(() => {});
 
     const tick = () => {
       if (document.visibilityState === 'visible') loadTasks({ silent: true }).catch(() => {});

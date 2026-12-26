@@ -8,6 +8,7 @@ import { SheetProvider } from './context/SheetContext';
 import ProtectedRoute, { Boot, PublicOnly } from './components/ProtectedRoute';
 import OfflineBanner from './components/OfflineBanner';
 import AppShell from './components/AppShell';
+import HomePage from './pages/HomePage';
 import { pendingInvite } from './lib/pending';
 import { warmChunks } from './lib/warm';
 import { normalizeInviteCode } from './lib/people';
@@ -21,19 +22,17 @@ const JoinPage = lazy(() => import('./pages/JoinPage'));
 // Prefetched once the app is idle (see warmChunks below): a tab switch that
 // still has to fetch its chunk suspends the tree and drops the slide.
 const tabChunks = [
-  () => import('./pages/HomePage'),
   () => import('./pages/UpdatesPage'),
   () => import('./pages/TeamPage'),
   () => import('./pages/MemberPage'),
   () => import('./pages/MePage'),
   () => import('./pages/QuickAddPage'),
 ];
-const HomePage = lazy(tabChunks[0]);
-const UpdatesPage = lazy(tabChunks[1]);
-const TeamPage = lazy(tabChunks[2]);
-const MemberPage = lazy(tabChunks[3]);
-const MePage = lazy(tabChunks[4]);
-const QuickAddPage = lazy(tabChunks[5]);
+const UpdatesPage = lazy(tabChunks[0]);
+const TeamPage = lazy(tabChunks[1]);
+const MemberPage = lazy(tabChunks[2]);
+const MePage = lazy(tabChunks[3]);
+const QuickAddPage = lazy(tabChunks[4]);
 
 /** /join/:code works logged out too: remember the code, then sign up. */
 function JoinRoute() {

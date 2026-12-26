@@ -2,19 +2,41 @@ import axios from 'axios';
 
 const API_URL = import.meta.env.VITE_API_URL || '/api';
 export const TOKEN_KEY = 'dailysync_token';
+export const USER_KEY = 'dailysync_user';
+
+const readStored = (key) => localStorage.getItem(key) || sessionStorage.getItem(key);
 
 // "Keep me logged in" stores the token in localStorage; otherwise it lives in
 // sessionStorage and disappears when the browser closes.
 export const tokenStore = {
-  get: () => localStorage.getItem(TOKEN_KEY) || sessionStorage.getItem(TOKEN_KEY),
-  set: (token, remember = true) => {
+  get: () => readStored(TOKEN_KEY),
+  getUser: () => {
+    try {
+      const raw = readStored(USER_KEY);
+      return raw ? JSON.parse(raw) : null;
+    } catch {
+      return null;
+    }
+  },
+  set: (token, remember = true, user = null) => {
     localStorage.removeItem(TOKEN_KEY);
     sessionStorage.removeItem(TOKEN_KEY);
-    (remember ? localStorage : sessionStorage).setItem(TOKEN_KEY, token);
+    localStorage.removeItem(USER_KEY);
+    sessionStorage.removeItem(USER_KEY);
+    const store = remember ? localStorage : sessionStorage;
+    store.setItem(TOKEN_KEY, token);
+    if (user) store.setItem(USER_KEY, JSON.stringify(user));
+  },
+  setUser: (user) => {
+    if (!user) return;
+    const store = localStorage.getItem(TOKEN_KEY) ? localStorage : sessionStorage;
+    store.setItem(USER_KEY, JSON.stringify(user));
   },
   clear: () => {
     localStorage.removeItem(TOKEN_KEY);
     sessionStorage.removeItem(TOKEN_KEY);
+    localStorage.removeItem(USER_KEY);
+    sessionStorage.removeItem(USER_KEY);
   },
 };
 
