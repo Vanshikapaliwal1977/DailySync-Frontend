@@ -14,6 +14,7 @@ import { normalizeInviteCode } from './lib/people';
 
 const WelcomePage = lazy(() => import('./pages/WelcomePage'));
 const AuthPage = lazy(() => import('./pages/AuthPage'));
+const ForgotPasswordPage = lazy(() => import('./pages/ForgotPasswordPage'));
 const WorkspaceSetupPage = lazy(() => import('./pages/WorkspaceSetupPage'));
 const CreateWorkspacePage = lazy(() => import('./pages/CreateWorkspacePage'));
 const JoinPage = lazy(() => import('./pages/JoinPage'));
@@ -78,6 +79,7 @@ function AppRoutes() {
           <Route path="/welcome" element={<PublicOnly><Screen><WelcomePage /></Screen></PublicOnly>} />
           <Route path="/signup" element={<PublicOnly><Screen><AuthPage /></Screen></PublicOnly>} />
           <Route path="/login" element={<PublicOnly><Screen><AuthPage /></Screen></PublicOnly>} />
+          <Route path="/forgot-password" element={<PublicOnly><Screen><ForgotPasswordPage /></Screen></PublicOnly>} />
           <Route path="/register" element={<Navigate to="/signup" replace />} />
           <Route path="/join/:code" element={<Screen><JoinRoute /></Screen>} />
           <Route path="/setup" element={<ProtectedRoute><Screen><WorkspaceSetupPage /></Screen></ProtectedRoute>} />

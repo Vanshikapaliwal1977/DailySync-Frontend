@@ -356,6 +356,31 @@
   width: 18px;
   height: 18px;
 }
+.form-success {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 12px 14px;
+  border-radius: var(--radius-sm);
+  background: var(--color-done-soft);
+  color: var(--color-done);
+  font-size: var(--text-sm);
+  font-weight: var(--font-weight-bold);
+  line-height: 1.4;
+}
+.form-success .ic {
+  width: 18px;
+  height: 18px;
+  flex: none;
+}
+.otp-resend-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: var(--text-sm);
+  color: var(--color-ink-70);
+}
 
 /* ----- 04 Workspace setup ----- */
 .choice-card {

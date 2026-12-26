@@ -49,7 +49,7 @@ export default function AuthPage() {
   const last = useMemo(() => lastWorkspace(), []);
 
   const [name, setName] = useState('');
-  const [email, setEmail] = useState(() => last?.email || '');
+  const [email, setEmail] = useState(() => location.state?.email || last?.email || '');
   const [password, setPassword] = useState('');
   const [showPw, setShowPw] = useState(false);
   const [remember, setRemember] = useState(true);
@@ -255,12 +255,7 @@ export default function AuthPage() {
               <button
                 type="button"
                 className="link-accent tap"
-                onClick={() =>
-                  toast.show({
-                    message: 'Password reset is coming soon. Ask your workspace owner for help meanwhile.',
-                    icon: 'mail-outline-rounded',
-                  })
-                }
+                onClick={() => navigate('/forgot-password', { state: { email: email.trim() } })}
               >
                 Forgot password?
               </button>
