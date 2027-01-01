@@ -19,6 +19,9 @@ export default function AccountSheet({ open, onClose }) {
     setTimeout(fn, 150);
   };
 
+  // Logging out clears the user while this sheet is still sliding away.
+  if (!user) return null;
+
   return (
     <Sheet open={open} onClose={onClose} label="Settings">
       <SheetHeader title="Settings" action={<IconButton icon="close-rounded" label="Close" onClick={onClose} />} />

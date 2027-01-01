@@ -102,29 +102,13 @@ export function ChoicePill({ kind = 'pending', selected, label, onClick }) {
   );
 }
 
-export function CountTile({ tone = 'teammate', count, name, avatar, onClick }) {
+export function CountChip({ count, name, hint, avatar, onClick }) {
   return (
-    <motion.button
-      type="button"
-      className="tile tap"
-      data-tone={tone}
-      onClick={onClick}
-      whileTap={{ scale: 0.95 }}
-    >
-      <div className="tile-top">
-        {avatar}
-        <motion.span
-          key={count}
-          className="tile-n"
-          initial={{ y: 6, opacity: 0 }}
-          animate={{ y: 0, opacity: 1 }}
-          transition={spring}
-        >
-          {count}
-        </motion.span>
-      </div>
-      <b className="tile-name">{name}</b>
-    </motion.button>
+    <button type="button" className="cc tap" aria-label={`${name}: ${hint}`} title={hint} onClick={onClick}>
+      {avatar}
+      <span>{name}</span>
+      <span className="cc-n">{count}</span>
+    </button>
   );
 }
 
@@ -263,10 +247,13 @@ export function MemberRow({ you, divider = true, name, role, count, avatar, onCl
   );
 }
 
-export function SectionHeader({ title, link, linkTone = 'accent', onLink, as: As = 'h2' }) {
+export function SectionHeader({ title, count, link, linkTone = 'accent', onLink, as: As = 'h2' }) {
   return (
     <div className="sh" data-link-tone={linkTone}>
-      <As>{title}</As>
+      <As>
+        {title}
+        {count !== undefined && <span className="sh-n">{count}</span>}
+      </As>
       {link &&
         (onLink ? (
           <button type="button" className="sh-link tap" onClick={onLink}>

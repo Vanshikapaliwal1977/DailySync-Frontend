@@ -55,7 +55,10 @@ export default function UpdatesPage() {
   const [params, setParams] = useSearchParams();
   const navigate = useNavigate();
   const view = params.get('view') === 'team' ? 'team' : 'mine';
-  const [status, setStatus] = useState('all');
+  const [status, setStatus] = useState(() => {
+    const wanted = params.get('status');
+    return STATUS_FILTERS.includes(wanted) ? wanted : 'all';
+  });
   const tag = params.get('tag') || '';
   const person = params.get('person') || '';
   const [searching, setSearching] = useState(false);

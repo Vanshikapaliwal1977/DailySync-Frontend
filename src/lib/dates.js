@@ -48,16 +48,6 @@ export const formatTime = (d) => time.format(new Date(d));
 export const formatMonth = (d = new Date()) => monthLong.format(new Date(d));
 export const formatMonthShort = (d = new Date()) => monthShort.format(new Date(d));
 
-/** "Dec 14 – 17" (or "Nov 30 – Dec 3" across months) */
-export const formatWeekRange = (now = new Date()) => {
-  const start = startOfWeek(now);
-  const end = startOfDay(now);
-  if (start.getMonth() === end.getMonth()) {
-    return `${monthDay.format(start)} – ${end.getDate()}`;
-  }
-  return `${monthDay.format(start)} – ${monthDay.format(end)}`;
-};
-
 /** Day group heading: Today / Yesterday / weekday (this week) / Mon, Dec 7 */
 export const dayGroupLabel = (d, now = new Date()) => {
   const diff = daysBetween(d, now);

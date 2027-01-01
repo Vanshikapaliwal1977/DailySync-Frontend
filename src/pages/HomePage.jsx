@@ -7,11 +7,11 @@ import { useSheets } from '../context/SheetContext';
 import { useNotificationCount } from '../hooks/useNotificationCount';
 import { useIsDesktop } from '../hooks/useMedia';
 import PullToRefresh from '../components/PullToRefresh';
-import { SkeletonRows, SkeletonTiles } from '../components/Skeleton';
+import { SkeletonChips, SkeletonRows } from '../components/Skeleton';
 import {
   Avatar,
   Card,
-  CountTile,
+  CountChip,
   Icon,
   IconButton,
   SectionHeader,
@@ -19,10 +19,16 @@ import {
   UpdateRow,
   WorkspaceSwitcher,
 } from '../components/ui';
-import { formatDay, formatWeekRange, greeting } from '../lib/dates';
+import { dueAsLocal, formatDay, greeting } from '../lib/dates';
 import { firstName, idOf, sameId } from '../lib/people';
 import { ownMeta, statusKey, teamMeta } from '../lib/tasks';
-import { memberCounts } from '../lib/stats';
+import { pendingCounts } from '../lib/stats';
+
+const MAX_PENDING = 5;
+const MAX_TEAM = 3;
+
+/** Soonest due first; undated last. */
+const dueTime = (t) => (t.dueDate ? dueAsLocal(t.dueDate).getTime() : Infinity);
 
 const listAnim = { hidden: {}, show: { transition: { staggerChildren: 0.04 } } };
 const rowSpring = { type: 'spring', stiffness: 400, damping: 32 };
@@ -46,7 +52,7 @@ export function EmptyCard({ icon, title, body, action }) {
   );
 }
 
-/** "17 Home" */
+/** Home: who has what pending, your pending tasks, then a glance at the team. */
 export default function HomePage() {
   const navigate = useNavigate();
   const desktop = useIsDesktop();
@@ -54,42 +60,45 @@ export default function HomePage() {
   const { active, tasks, myTasks, loadingTasks, refresh } = useData();
   const { openSwitchWorkspace, openNotifications, openQuickStatus, openAccount } = useSheets();
   const unread = useNotificationCount();
+  const loading = loadingTasks && !tasks.length;
 
-  const tiles = useMemo(() => memberCounts(active?.members, tasks, user?._id), [active, tasks, user]);
-  const mine = useMemo(
+  const counts = useMemo(() => pendingCounts(active?.members, tasks, user?._id), [active, tasks, user]);
+  const pending = useMemo(
     () =>
-      [...myTasks]
-        .sort((a, b) => (a.status === 'Done') - (b.status === 'Done') || new Date(b.updatedAt) - new Date(a.updatedAt))
-        .slice(0, 3),
+      myTasks
+        .filter((t) => statusKey(t) === 'pending')
+        .sort((a, b) => dueTime(a) - dueTime(b) || new Date(b.createdAt) - new Date(a.createdAt)),
     [myTasks]
   );
+  const shown = pending.slice(0, MAX_PENDING);
   const team = useMemo(
     () =>
       tasks
         .filter((t) => !sameId(t.createdBy, user?._id))
         .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt))
-        .slice(0, 4),
+        .slice(0, MAX_TEAM),
     [tasks, user]
   );
 
   return (
     <PullToRefresh onRefresh={refresh}>
       <div className="scr scr-home">
-        <div className="home-top">
-          {active && !desktop && <WorkspaceSwitcher name={active.name} color={active.color} onClick={openSwitchWorkspace} />}
-          <span style={{ flex: 1 }} />
-          <IconButton
-            icon="notifications-outline-rounded"
-            label="Activity"
-            badge={unread ? (unread > 9 ? '9+' : unread) : undefined}
-            onClick={openNotifications}
-          />
-          {!desktop && (
+        {/* On desktop the sidebar already has all of this. */}
+        {!desktop && (
+          <div className="home-top">
+            {active && <WorkspaceSwitcher name={active.name} color={active.color} onClick={openSwitchWorkspace} />}
+            <span style={{ flex: 1 }} />
+            <IconButton
+              icon="notifications-outline-rounded"
+              label="Activity"
+              badge={unread ? (unread > 9 ? '9+' : unread) : undefined}
+              onClick={openNotifications}
+            />
             <button type="button" className="tap" aria-label="Account" onClick={openAccount} style={{ display: 'flex' }}>
               <Avatar name={user?.name} seed={user?._id} size="lg" ring="white" />
             </button>
-          )}
-        </div>
+          </div>
+        )}
 
         <div className="home-greet">
           <h1>
@@ -98,45 +107,41 @@ export default function HomePage() {
           <span>{formatDay(new Date())}</span>
         </div>
 
-        <div className="sec">
-          <SectionHeader title="Updates this week" link={formatWeekRange()} linkTone="muted" />
-        </div>
-        <div className="tiles hscroll">
-          {loadingTasks && !tasks.length ? (
-            <SkeletonTiles count={5} />
+        <div className="chip-row hscroll member-chips">
+          {loading ? (
+            <SkeletonChips />
           ) : (
-            tiles.map(({ member, count, you }, i) => (
-              <motion.div
+            counts.map(({ member, count, you }) => (
+              <CountChip
                 key={member._id}
-                initial={{ opacity: 0, scale: 0.9 }}
-                animate={{ opacity: 1, scale: 1 }}
-                transition={{ delay: i * 0.04, type: 'spring', stiffness: 400, damping: 28 }}
-              >
-                <CountTile
-                  tone={you ? 'you' : 'teammate'}
-                  count={count}
-                  name={you ? 'You' : firstName(member.name)}
-                  avatar={<Avatar name={member.name} seed={member._id} />}
-                  onClick={() => navigate(you ? '/updates' : `/team/${member._id}`)}
-                />
-              </motion.div>
+                count={count}
+                name={you ? 'You' : firstName(member.name)}
+                hint={`${count} pending`}
+                avatar={<Avatar name={member.name} seed={member._id} size="sm" />}
+                onClick={() => navigate(you ? '/updates?status=pending' : `/team/${member._id}`)}
+              />
             ))
           )}
         </div>
 
         <div className="sec">
-          <SectionHeader title="Your recent updates" link="See all" onLink={() => navigate('/updates')} />
+          <SectionHeader
+            title="Pending"
+            count={loading ? undefined : pending.length}
+            link={pending.length > MAX_PENDING ? 'See all' : undefined}
+            onLink={() => navigate('/updates?status=pending')}
+          />
         </div>
-        <div className="sec-card">
-          {loadingTasks && !tasks.length ? (
-            <Card>
-              <SkeletonRows count={2} />
-            </Card>
-          ) : mine.length ? (
+        {loading ? (
+          <div className="sec-card">
+            <SkeletonRows count={3} />
+          </div>
+        ) : shown.length ? (
+          <div className="sec-card">
             <Card>
               <motion.div variants={listAnim} initial="hidden" animate="show">
                 <AnimatePresence initial={false} mode="popLayout">
-                  {mine.map((t, i) => (
+                  {shown.map((t, i) => (
                     <motion.div
                       key={t._id}
                       variants={rowAnim}
@@ -145,11 +150,10 @@ export default function HomePage() {
                       transition={rowSpring}
                     >
                       <UpdateRow
-                        divider={i < mine.length - 1}
+                        divider={i < shown.length - 1}
                         title={t.title}
                         meta={ownMeta(t)}
-                        done={t.status === 'Done'}
-                        status={<StatusChip status={statusKey(t)} editable onClick={() => openQuickStatus(t)} />}
+                        status={<Icon name="chevron-right-rounded" className="chev" />}
                         onClick={() => openQuickStatus(t)}
                       />
                     </motion.div>
@@ -157,40 +161,31 @@ export default function HomePage() {
                 </AnimatePresence>
               </motion.div>
             </Card>
-          ) : (
-            <EmptyCard
-              icon="sunny-outline-rounded"
-              title="Nothing posted yet today"
-              body="Type what you're working on below — it takes a few seconds."
-            />
-          )}
-        </div>
+          </div>
+        ) : (
+          <p className="home-clear">Nothing pending. You're all caught up.</p>
+        )}
 
         <div className="sec sec-lg">
-          <SectionHeader title="Team updates" link="See all" onLink={() => navigate('/updates?view=team')} />
+          <SectionHeader title="Team" link="See all" onLink={() => navigate('/updates?view=team')} />
         </div>
         <div className="sec-card">
-          {loadingTasks && !tasks.length ? (
-            <Card>
-              <SkeletonRows count={3} lead />
-            </Card>
+          {loading ? (
+            <SkeletonRows count={3} lead />
           ) : team.length ? (
             <Card>
-              <motion.div variants={listAnim} initial="hidden" animate="show">
-                {team.map((t, i) => (
-                  <motion.div key={t._id} variants={rowAnim}>
-                    <UpdateRow
-                      divider={i < team.length - 1}
-                      title={t.title}
-                      meta={teamMeta(t, firstName(t.createdBy?.name), { withPriority: false })}
-                      lead={<Avatar name={t.createdBy?.name} seed={idOf(t.createdBy)} />}
-                      done={t.status === 'Done'}
-                      status={<StatusChip status={statusKey(t)} />}
-                      onClick={() => navigate(`/team/${idOf(t.createdBy)}`)}
-                    />
-                  </motion.div>
-                ))}
-              </motion.div>
+              {team.map((t, i) => (
+                <UpdateRow
+                  key={t._id}
+                  divider={i < team.length - 1}
+                  title={t.title}
+                  meta={teamMeta(t, firstName(t.createdBy?.name), { withPriority: false })}
+                  lead={<Avatar name={t.createdBy?.name} seed={idOf(t.createdBy)} />}
+                  done={t.status === 'Done'}
+                  status={<StatusChip status={statusKey(t)} />}
+                  onClick={() => navigate(`/team/${idOf(t.createdBy)}`)}
+                />
+              ))}
             </Card>
           ) : (
             <EmptyCard

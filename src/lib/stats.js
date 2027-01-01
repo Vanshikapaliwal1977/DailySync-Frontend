@@ -8,15 +8,21 @@ export const since = (tasks, from) => tasks.filter((t) => new Date(t.createdAt) 
 export const thisWeek = (tasks, now = new Date()) => since(tasks, startOfWeek(now));
 export const byAuthor = (tasks, id) => tasks.filter((t) => sameId(t.createdBy, id));
 
-/** Members ordered "you" first, then by updates this week. */
-export function memberCounts(members = [], tasks = [], userId) {
-  const week = thisWeek(tasks);
+/** How many of the given tasks each member has: "you" first, then most to least. */
+function countByMember(members = [], tasks = [], userId) {
   const counts = new Map();
-  week.forEach((t) => counts.set(authorId(t), (counts.get(authorId(t)) || 0) + 1));
+  tasks.forEach((t) => counts.set(authorId(t), (counts.get(authorId(t)) || 0) + 1));
   return members
     .map((m) => ({ member: m, count: counts.get(String(m._id)) || 0, you: sameId(m, userId) }))
     .sort((a, b) => (b.you - a.you) || b.count - a.count || a.member.name.localeCompare(b.member.name));
 }
+
+/** Updates each member posted this week. */
+export const memberCounts = (members, tasks, userId) => countByMember(members, thisWeek(tasks), userId);
+
+/** Tasks each member still has pending. */
+export const pendingCounts = (members, tasks, userId) =>
+  countByMember(members, tasks.filter((t) => t.status === 'Pending'), userId);
 
 export const lastPosted = (tasks, id) =>
   byAuthor(tasks, id).reduce((acc, t) => (!acc || new Date(t.createdAt) > acc ? new Date(t.createdAt) : acc), null);

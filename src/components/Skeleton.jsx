@@ -21,20 +21,10 @@ export function SkeletonRows({ count = 3, lead = false }) {
   );
 }
 
-export function SkeletonTiles({ count = 4 }) {
-  return (
-    <>
-      {Array.from({ length: count }).map((_, i) => (
-        <div key={i} className="tile" style={{ height: 88 }}>
-          <div className="tile-top">
-            <span className="skel" style={{ width: 36, height: 36, borderRadius: '50%' }} />
-            <span className="skel" style={{ width: 14, height: 20 }} />
-          </div>
-          <span className="skel" style={{ width: '70%', height: 12 }} />
-        </div>
-      ))}
-    </>
-  );
+export function SkeletonChips({ count = 4 }) {
+  return Array.from({ length: count }).map((_, i) => (
+    <span key={i} className="skel" style={{ width: 84, height: 32, borderRadius: 999 }} />
+  ));
 }
 
 export function SkeletonLine({ width = '60%', height = 14, style }) {
