@@ -7,6 +7,7 @@ import { useSheets } from '../context/SheetContext';
 import { useNotificationCount } from '../hooks/useNotificationCount';
 import { useIsDesktop } from '../hooks/useMedia';
 import PullToRefresh from '../components/PullToRefresh';
+import { PresenceAvatar } from '../components/Presence';
 import { SkeletonChips, SkeletonRows } from '../components/Skeleton';
 import {
   Avatar,
@@ -117,7 +118,7 @@ export default function HomePage() {
                 count={count}
                 name={you ? 'You' : firstName(member.name)}
                 hint={`${count} pending`}
-                avatar={<Avatar name={member.name} seed={member._id} size="sm" />}
+                avatar={<PresenceAvatar id={member._id} name={member.name} size="sm" />}
                 onClick={() => navigate(you ? '/updates?status=pending' : `/team/${member._id}`)}
               />
             ))

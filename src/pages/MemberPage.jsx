@@ -6,7 +6,8 @@ import { useData } from '../context/DataContext';
 import { useSheets } from '../context/SheetContext';
 import { useNotificationCount } from '../hooks/useNotificationCount';
 import PullToRefresh from '../components/PullToRefresh';
-import { Avatar, Card, DayHeader, Icon, IconButton, StatusChip, UpdateRow } from '../components/ui';
+import { PresenceAvatar, PresenceText } from '../components/Presence';
+import { Card, DayHeader, Icon, IconButton, StatusChip, UpdateRow } from '../components/ui';
 import { EmptyCard } from './HomePage';
 import { dayGroupLabel, dueAsLocal, formatDay, formatTime, isSameDay } from '../lib/dates';
 import { firstName, sameId } from '../lib/people';
@@ -63,11 +64,11 @@ export default function MemberPage() {
           animate={{ opacity: 1, y: 0 }}
           transition={{ type: 'spring', stiffness: 320, damping: 28 }}
         >
-          <Avatar name={name} seed={memberId} size="lg" />
+          <PresenceAvatar id={memberId} name={name} size="lg" />
           <div className="member-id">
             <h1>{name}</h1>
             <span>
-              {role} · {lastText}
+              {role} · <PresenceText id={memberId} fallback={lastText} />
             </span>
           </div>
           <div className="member-count">

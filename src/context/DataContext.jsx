@@ -5,6 +5,9 @@ import { idOf, sameId } from '../lib/people';
 import { TAG_COLORS, tagColorKey } from '../lib/tasks';
 
 const DataContext = createContext(null);
+// Separate from DataContext: it changes on every poll, and only the few
+// components that show it should re-render for that.
+const PresenceContext = createContext({});
 
 const ACTIVE_KEY = 'dailysync_active_workspace';
 const LAST_WS_KEY = 'dailysync_last_workspace';
@@ -54,6 +57,7 @@ export function DataProvider({ children }) {
   const [tasks, setTasks] = useState(initialTasks);
   const [loadingTasks, setLoadingTasks] = useState(false);
   const [tasksFor, setTasksFor] = useState(() => (initialTasks.length ? initialActiveId : ''));
+  const [presence, setPresence] = useState({});
   const [seen, setSeen] = useState(() => readJSON(SEEN_KEY, {}));
   const [localTags, setLocalTags] = useState([]);
   const pendingDeletes = useRef(new Map());
@@ -161,6 +165,11 @@ export function DataProvider({ children }) {
         setTasks((prev) => (taskSignature(prev) === taskSignature(next) ? prev : next));
         setTasksFor(wsId);
         writeJSON(`${TASKS_CACHE_PREFIX}${wsId}`, next);
+        setPresence(Object.fromEntries((data.presence || []).map((p) => [p._id, p])));
+      } catch (err) {
+        // We can't tell who is online any more; show nothing over something stale.
+        setPresence({});
+        throw err;
       } finally {
         if (!silent) setLoadingTasks(false);
       }
@@ -479,8 +488,15 @@ export function DataProvider({ children }) {
     ]
   );
 
-  return <DataContext.Provider value={value}>{children}</DataContext.Provider>;
+  return (
+    <DataContext.Provider value={value}>
+      <PresenceContext.Provider value={presence}>{children}</PresenceContext.Provider>
+    </DataContext.Provider>
+  );
 }
+
+/** { online, lastSeenAt } for a workspace member, or undefined if not known. */
+export const usePresence = (userId) => useContext(PresenceContext)[userId];
 
 export function useData() {
   const ctx = useContext(DataContext);

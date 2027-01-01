@@ -54,6 +54,29 @@
   box-shadow: 0 0 0 2px var(--color-surface);
 }
 
+/* ---------- Presence ---------- */
+.pa {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+}
+.pa-dot {
+  position: absolute;
+  right: -1px;
+  bottom: -1px;
+  width: 28%;
+  height: 28%;
+  min-width: 8px;
+  min-height: 8px;
+  border-radius: 50%;
+  background: #3fa35f;
+  box-shadow: 0 0 0 2px var(--color-surface);
+}
+.presence-on {
+  color: var(--color-done);
+  font-weight: var(--font-weight-bold);
+}
+
 /* ---------- Button ---------- */
 .btn {
   width: 100%;
@@ -536,6 +559,9 @@
   flex: none;
 }
 .mr-role {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   font-size: var(--text-sm);
   font-weight: var(--font-weight-regular);
   color: var(--color-ink-70);

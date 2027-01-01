@@ -7,6 +7,7 @@ import { useSheets } from '../context/SheetContext';
 import { useToast } from '../context/ToastContext';
 import { errorMessage } from '../services/api';
 import PullToRefresh from '../components/PullToRefresh';
+import { PresenceAvatar, PresenceText } from '../components/Presence';
 import { Avatar, Card, Icon, IconButton, InviteCodeRow, MemberRow, WorkspaceBadge } from '../components/ui';
 import { formatInviteCode, inviteLink, sameId } from '../lib/people';
 import { plural } from '../lib/tasks';
@@ -114,9 +115,14 @@ export default function TeamPage() {
                   you={you}
                   divider={i < rows.length - 1}
                   name={member.name}
-                  role={sameId(active.owner, member._id) ? 'Owner' : 'Member'}
+                  role={
+                    <>
+                      {sameId(active.owner, member._id) && 'Owner · '}
+                      <PresenceText id={member._id} fallback="Member" />
+                    </>
+                  }
                   count={count}
-                  avatar={<Avatar name={member.name} seed={member._id} />}
+                  avatar={<PresenceAvatar id={member._id} name={member.name} />}
                   onClick={() => navigate(you ? '/me' : `/team/${member._id}`)}
                 />
               </motion.div>

@@ -455,7 +455,7 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.member-id span {
+.member-id > span {
   font-size: var(--text-sm);
   color: var(--color-ink-70);
   overflow: hidden;

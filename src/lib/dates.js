@@ -85,6 +85,17 @@ export const greeting = (d = new Date()) => {
   return 'Evening';
 };
 
+/** "Last seen 5 min ago" / "Last seen today at 9:10 AM" / "Last seen Dec 17" */
+export const lastSeenLabel = (d, now = new Date()) => {
+  if (!d) return 'Not seen yet';
+  const minutes = Math.max(1, Math.round((now - new Date(d)) / 60000));
+  if (minutes < 60) return `Last seen ${minutes} min ago`;
+  const days = daysBetween(d, now);
+  if (days <= 0) return `Last seen today at ${formatTime(d)}`;
+  if (days === 1) return `Last seen yesterday at ${formatTime(d)}`;
+  return `Last seen ${formatShort(d)}`;
+};
+
 /** Due-date presets used on the add forms. */
 export const DUE_PRESETS = [
   { key: 'today', label: 'Today', days: 0 },
